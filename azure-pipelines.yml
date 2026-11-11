@@ -34,3 +34,11 @@ steps:
     ArtifactName: 'drop'
     publishLocation: 'Container'
     MaxArtifactSize: 
+
+- task: AzureRmWebAppDeployment@5
+  inputs:
+    ConnectionType: 'AzureRM'
+    azureSubscription: 'New-SC'
+    appType: 'webApp'
+    WebAppName: 'amexwebapp'
+    packageForLinux: '$(build.artifactStagingDirectory)/**/*.zip'
