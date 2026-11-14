@@ -59,3 +59,42 @@ stages:
               appType: 'webApp'
               WebAppName: 'AMEX-Webapp-Dev'
               packageForLinux: '$(pipeline.workspace)/drop/**/*.zip'
+
+  - stage: ReleasetoQA
+    displayName: ReleasetoQA
+    dependsOn: ReleasetoDev
+    jobs:
+      - job: QARelease
+        displayName: QARelease
+        pool:
+          vmImage: 'windows-latest'
+        steps:
+          - download: current
+            artifact: drop
+          - task: AzureRmWebAppDeployment@5
+            inputs:
+              ConnectionType: 'AzureRM'
+              azureSubscription: 'New-SC'
+              appType: 'webApp'
+              WebAppName: 'AMEX-Webapp-QA'
+              packageForLinux: '$(pipeline.workspace)/drop/**/*.zip'
+
+  - stage: ReleasetoProd
+    displayName: ReleasetoProd
+    dependsOn: ReleasetoQA
+    jobs:
+      - job: ProdRelease
+        displayName: ProdRelease
+        pool:
+          vmImage: 'windows-latest'
+        steps:
+          - script: sleep 60
+          - download: current
+            artifact: drop
+          - task: AzureRmWebAppDeployment@5
+            inputs:
+              ConnectionType: 'AzureRM'
+              azureSubscription: 'New-SC'
+              appType: 'webApp'
+              WebAppName: 'AMEX-Webapp-Prod'
+              packageForLinux: '$(pipeline.workspace)/drop/**/*.zip'
