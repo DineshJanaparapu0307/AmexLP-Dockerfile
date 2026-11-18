@@ -4,32 +4,100 @@
 # https://docs.microsoft.com/azure/devops/pipelines/apps/aspnet/build-aspnet-4
 
 trigger:
-- develop
+  none
 
-pool:
-  vmImage: 'windows-latest'
+pr:
+  none
+
+
 
 variables:
   solution: '**/*.slnx'
   buildPlatform: 'Any CPU'
   buildConfiguration: 'Release'
 
-steps:
-- task: NuGetToolInstaller@1
+stages:
+  - stage: Build
+    displayName: BuildStage
+    jobs:
+      - job: Build
+        displayName: BuildJob
+        pool:
+          vmImage: 'windows-latest'
+        steps:
+          - task: NuGetToolInstaller@1
 
-- task: NuGetCommand@2
-  inputs:
-    restoreSolution: '$(solution)'
+          - task: NuGetCommand@2
+            inputs:
+              restoreSolution: '$(solution)'
 
-- task: VSBuild@1
-  inputs:
-    solution: '$(solution)'
-    msbuildArgs: '/p:DeployOnBuild=true /p:WebPublishMethod=Package /p:PackageAsSingleFile=true /p:SkipInvalidConfigurations=true /p:PackageLocation="$(build.artifactStagingDirectory)"'
-    platform: '$(buildPlatform)'
-    configuration: '$(buildConfiguration)'
+          - task: VSBuild@1
+            inputs:
+              solution: '$(solution)'
+              msbuildArgs: '/p:DeployOnBuild=true /p:WebPublishMethod=Package /p:PackageAsSingleFile=true /p:SkipInvalidConfigurations=true /p:PackageLocation="$(build.artifactStagingDirectory)"'
+              platform: '$(buildPlatform)'
+              configuration: '$(buildConfiguration)'
 
-- task: PublishBuildArtifacts@1
-  inputs:
-    PathtoPublish: '$(Build.ArtifactStagingDirectory)'
-    ArtifactName: 'drop'
-    publishLocation: 'Container'
+          - task: PublishBuildArtifacts@1
+            inputs:
+              PathtoPublish: '$(Build.ArtifactStagingDirectory)'
+              ArtifactName: 'drop'
+              publishLocation: 'Container'
+
+  - stage: ReleasetoDev
+    displayName: ReleasetoDev
+    dependsOn: Build
+    jobs:
+      - job: DevRelease
+        displayName: DevRelease
+        pool:
+          vmImage: 'windows-latest'
+        steps:
+          - download: current
+            artifact: drop
+          - task: AzureRmWebAppDeployment@5
+            inputs:
+              ConnectionType: 'AzureRM'
+              azureSubscription: 'New-SC'
+              appType: 'webApp'
+              WebAppName: 'AMEX-Webapp-Dev'
+              packageForLinux: '$(pipeline.workspace)/drop/**/*.zip'
+
+  - stage: ReleasetoQA
+    displayName: ReleasetoQA
+    dependsOn: ReleasetoDev
+    jobs:
+      - job: QARelease
+        displayName: QARelease
+        pool:
+          vmImage: 'windows-latest'
+        steps:
+          - download: current
+            artifact: drop
+          - task: AzureRmWebAppDeployment@5
+            inputs:
+              ConnectionType: 'AzureRM'
+              azureSubscription: 'New-SC'
+              appType: 'webApp'
+              WebAppName: 'AMEX-Webapp-QA'
+              packageForLinux: '$(pipeline.workspace)/drop/**/*.zip'
+
+  - stage: ReleasetoProd
+    displayName: ReleasetoProd
+    dependsOn: ReleasetoQA
+    jobs:
+      - job: ProdRelease
+        displayName: ProdRelease
+        pool:
+          vmImage: 'windows-latest'
+        steps:
+          - script: sleep 60
+          - download: current
+            artifact: drop
+          - task: AzureRmWebAppDeployment@5
+            inputs:
+              ConnectionType: 'AzureRM'
+              azureSubscription: 'New-SC'
+              appType: 'webApp'
+              WebAppName: 'AMEX-Webapp-Prod'
+              packageForLinux: '$(pipeline.workspace)/drop/**/*.zip'
