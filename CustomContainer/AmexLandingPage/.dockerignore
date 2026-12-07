@@ -1,0 +1,15 @@
+# Build artifacts
+**/bin/
+**/obj/
+**/out/
+**/publish/
+
+# IDE and editor files
+**/.vs/
+**/.vscode/
+**/.idea/
+**/*.*proj.user
+**/*.suo
+**/*.user
+**/*.userosscache
+**/*.sln.docstates
